@@ -1,8 +1,12 @@
 # Infinite Context
 
-**Give any local LLM unlimited memory. Today.**
+**Experimental context extension for local LLMs via hierarchical retrieval.**
 
-Turn your 8K context Gemma or 16K Phi into a model with **11 million+ token memory** — with 100% retrieval accuracy and sub-millisecond latency.
+> **Status: Early-Stage Research Prototype / Under Active Development**
+>
+> This project explores extending LLM effective context using the Hierarchical Attention Tree (HAT) for retrieval-augmented memory. Current benchmarks measure **retrieval recall on synthetic data** — not end-to-end task accuracy. The "100% retrieval" figures below mean HAT finds the right chunks in controlled tests, not that the LLM produces correct answers 100% of the time. Real-world performance depends on many factors (query quality, chunk boundaries, model capability) that have not been rigorously evaluated.
+>
+> This is a research prototype, not production-ready software. Use at your own risk. Rigorous benchmarking is in progress.
 
 ![Infinite Context Architecture](docs/images/fig01_infinite_context.jpeg)
 
@@ -49,15 +53,17 @@ cargo build --release
 
 ---
 
-## Real Benchmarks
+## Retrieval Benchmarks (Synthetic Data)
 
 ![Complexity Comparison](docs/images/fig04_complexity_comparison_infinite_context.jpeg)
 
-| Model | Native Context | With HAT | Extension |
+| Model | Native Context | Addressable via HAT | Extension (retrieval only) |
 |-------|---------------|----------|-----------|
 | gemma3:1b | 8K | 11.3M+ | **1,413x** |
 | phi4 | 16K | 11.3M+ | **706x** |
 | llama3.2 | 8K | 11.3M+ | **1,413x** |
+
+*These figures represent the amount of stored text HAT can search through — not that the model "understands" all 11M tokens simultaneously. Retrieved chunks are injected into the model's native context window. End-to-end task accuracy (does the model answer correctly?) has not been formally benchmarked.*
 
 ![Benchmark Results](docs/images/fig11_benchmark_results_infinite_context.jpeg)
 
@@ -73,7 +79,7 @@ Local models like Gemma 3 (8K) and Phi 4 (16K) are powerful — but they forget 
 
 ![HAT Tree Structure](docs/images/fig02_infinite_context.jpeg)
 
-Instead of searching all chunks O(n), HAT does O(log n) beam search through the hierarchy — giving **sub-millisecond queries** on millions of tokens with **100% accuracy**.
+Instead of searching all chunks O(n), HAT does O(log n) beam search through the hierarchy — achieving high retrieval recall in synthetic benchmarks. Real-world accuracy depends on data structure, embedding quality, and query characteristics.
 
 ![Beam Search Visualization](docs/images/fig03_beam_search_infinite_context.jpeg)
 
@@ -97,7 +103,7 @@ docker-compose exec infinite-context infinite-context chat --model gemma3:1b
 
 ### Python API (Recommended - Full HAT Support)
 
-> **This is the production-ready interface.** The Python API uses real embeddings + HAT retrieval + Ollama.
+> The Python API uses real embeddings + HAT retrieval + Ollama. **Note: This is experimental research software, not a production-ready system.**
 
 ```bash
 # From the repo (after cloning)
@@ -200,26 +206,25 @@ maturin develop --release
 
 ## Why This Exists
 
-Big AI companies charge $20+/month for extended context. Cloud APIs cost money per token. Your data goes to their servers.
+We're exploring whether local, hierarchical retrieval can meaningfully extend context for small LLMs — without sending data to cloud APIs.
 
 ![Local Privacy](docs/images/fig12_privacy_infinite_context.jpeg)
 
-**Infinite Context is different:**
-- **Free**: Runs on your hardware
-- **Private**: Nothing leaves your machine
-- **Unlimited**: No token limits
-- **Accurate**: 100% retrieval (not 70% RAG)
-- **Fast**: Sub-millisecond queries
+**Design goals:**
+- **Local**: Runs on your hardware, data stays on your machine
+- **Free**: No API costs
+- **Fast retrieval**: Sub-millisecond HAT queries in synthetic benchmarks
+- **High retrieval recall**: 100% on synthetic hierarchical test data (real-world accuracy not yet validated)
 
 ![Model Compatibility](docs/images/fig13_compatability_proven_infinite_context.jpeg)
 
-**Democratized AI memory. Everyone deserves infinite context.**
+**Note:** This is a research project exploring an idea, not a finished product. The retrieval layer works well in controlled tests, but end-to-end quality (does the LLM actually give better answers?) needs rigorous evaluation. We are actively working on this.
 
 ---
 
 ## Research
 
-Based on the Hierarchical Attention Tree (HAT) algorithm. Key insight: conversations naturally form hierarchies (sessions → documents → chunks). HAT exploits this structure for O(log n) retrieval with perfect accuracy.
+Based on the Hierarchical Attention Tree (HAT) algorithm. Key hypothesis: conversations naturally form hierarchies (sessions → documents → chunks), and exploiting this structure may enable O(log n) retrieval with high recall. Validating this hypothesis rigorously is ongoing work.
 
 ---
 
@@ -240,7 +245,6 @@ MIT
 ---
 
 <p align="center">
-  <b>Stop forgetting. Start remembering.</b><br>
-  <i>Democratized AI memory. Everyone deserves infinite context.</i>
+  <i>An experiment in local, hierarchical AI memory. Contributions and feedback welcome.</i>
 </p>
 
