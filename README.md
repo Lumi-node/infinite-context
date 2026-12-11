@@ -1,250 +1,352 @@
 # Infinite Context
 
-**Experimental context extension for local LLMs via hierarchical retrieval.**
+Infinite Context keeps a long chat history outside a local language model and, for each
+question, uses the [HAT](https://github.com/Lumi-node/HAT) index to find the few stored
+messages closest to it and puts them in the model's prompt, through
+[Ollama](https://ollama.com).
 
-> **Status: Early-Stage Research Prototype / Under Active Development**
->
-> This project explores extending LLM effective context using the Hierarchical Attention Tree (HAT) for retrieval-augmented memory. Current benchmarks measure **retrieval recall on synthetic data** — not end-to-end task accuracy. The "100% retrieval" figures below mean HAT finds the right chunks in controlled tests, not that the LLM produces correct answers 100% of the time. Real-world performance depends on many factors (query quality, chunk boundaries, model capability) that have not been rigorously evaluated.
->
-> This is a research prototype, not production-ready software. Use at your own risk. Rigorous benchmarking is in progress.
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Demo: Hugging Face Space](https://img.shields.io/badge/demo-Hugging%20Face%20Space-yellow.svg)](https://huggingface.co/spaces/Lumi-node/infinite-context)
 
-![Infinite Context Architecture](docs/images/fig01_infinite_context.jpeg)
+**Status:** research prototype. Retrieval was recorded in three demo runs on generated
+conversations ([Results](#results)): the right conversation was found for 8 of 8 questions
+in one run, and 1 of 4 planted facts was found in each of the other two. Whether a model
+answers better with this memory than without it has not been measured. The high-level
+`InfiniteContext` class returns the wrong stored messages ([Known problem](#known-problem));
+the examples use `HatIndex` directly and are not affected.
 
----
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/figures/question-flow-dark.svg">
+    <img src="docs/assets/figures/question-flow-light.svg" alt="One question goes through the system. The question is embedded as 384 numbers. HAT searches the stored history, where every message was embedded when it was added, and finds the few chunks that match. Those chunks, as text, and the question are placed in the local model's context window, and the model, run by Ollama, writes the answer. The rest of the history never reaches the model." width="820">
+  </picture>
+</p>
 
-## Try It NOW (Pick Your Favorite)
+A local model reads only what fits in its context window, a few thousand tokens for a
+small one. Infinite Context keeps the history outside the model instead. Each message is
+embedded (turned into 384 numbers by the sentence-transformers model `all-MiniLM-L6-v2`)
+and added to a [HAT](https://github.com/Lumi-node/HAT) index, which stores it in a tree of
+**sessions** (conversations), **documents** (topics within a conversation) and **chunks**
+(one message each). A question is embedded the same way, HAT returns the stored messages
+closest to it, and those messages, as text, go into the prompt beside the question. The
+model never reads the rest of the history, so the amount of history stored is the amount of
+text that can be searched, not the amount the model understands.
 
-### Zero Install - Just Run
+## Try it
+
+### In the browser
+
+The [Hugging Face Space](https://huggingface.co/spaces/Lumi-node/infinite-context) builds a
+generated conversation history and searches it. It runs a Python re-implementation of HAT
+([`huggingface-space/app.py`](huggingface-space/app.py)) and shows the messages it
+retrieves; no model writes an answer. It was running when checked on 2026-12-11.
+
+### From source
+
+You need Rust, Python 3.9 or later, and [Ollama](https://ollama.com/download). The Python
+package is built from this repository with [maturin](https://www.maturin.rs/). It is not
+on PyPI: the PyPI package named `infinite-context` is a different project, so do not
+`pip install` it. These steps are untested as of 2026-12-11; the repository's Docker workflow
+builds the same package with maturin.
 
 ```bash
-# Docker (one command, works everywhere)
-docker run -it --rm --network host andrewmang/infinite-context
-
-# Or with docker-compose for full stack
-curl -O https://raw.githubusercontent.com/Lumi-node/infinite-context/main/docker-compose.yml
-docker-compose up -d
-```
-
-### Live Demo (No Install At All)
-
-**[Try it on Hugging Face Spaces](https://huggingface.co/spaces/Lumi-node/infinite-context)** - See HAT in action right in your browser!
-
-### One-Line Installer
-
-```bash
-# Linux/macOS - installs everything automatically
-curl -sSL https://raw.githubusercontent.com/Lumi-node/infinite-context/main/install.sh | bash
-```
-
-### Install from Source
-
-```bash
-# Clone the repo
 git clone https://github.com/Lumi-node/infinite-context
 cd infinite-context
-
-# Install Python package (recommended - full HAT support)
-pip install maturin sentence-transformers
+python3 -m venv .venv
+source .venv/bin/activate
+pip install maturin sentence-transformers requests
 maturin develop --release
 
-# Or build Rust CLI (benchmarks only)
-cargo build --release
+ollama pull gemma3:1b    # Ollama must be running (ollama serve)
+python examples/realistic_demo.py
 ```
 
----
+[`examples/realistic_demo.py`](examples/realistic_demo.py) generates 500 conversations of 5
+topics with 10 messages each: 25,000 messages. Eight of the topics are written-out
+conversations (a React error, a Kubernetes outage, a database migration and five more); the
+rest are one-line templated status notes. It embeds every message, builds the index, asks
+one question about each of the eight conversations, and gives the five best messages to
+`gemma3:1b`. The run recorded in this repository ended with:
 
-## Retrieval Benchmarks (Synthetic Data)
-
-![Complexity Comparison](docs/images/fig04_complexity_comparison_infinite_context.jpeg)
-
-| Model | Native Context | Addressable via HAT | Extension (retrieval only) |
-|-------|---------------|----------|-----------|
-| gemma3:1b | 8K | 11.3M+ | **1,413x** |
-| phi4 | 16K | 11.3M+ | **706x** |
-| llama3.2 | 8K | 11.3M+ | **1,413x** |
-
-*These figures represent the amount of stored text HAT can search through — not that the model "understands" all 11M tokens simultaneously. Retrieved chunks are injected into the model's native context window. End-to-end task accuracy (does the model answer correctly?) has not been formally benchmarked.*
-
-![Benchmark Results](docs/images/fig11_benchmark_results_infinite_context.jpeg)
-
----
-
-## The Problem
-
-Local models like Gemma 3 (8K) and Phi 4 (16K) are powerful — but they forget everything outside their tiny context window. RAG systems try to help but deliver ~70% accuracy at best, losing critical information.
-
-## The Solution
-
-**Hierarchical Attention Tree (HAT)** — exploits the natural hierarchy of conversations:
-
-![HAT Tree Structure](docs/images/fig02_infinite_context.jpeg)
-
-Instead of searching all chunks O(n), HAT does O(log n) beam search through the hierarchy — achieving high retrieval recall in synthetic benchmarks. Real-world accuracy depends on data structure, embedding quality, and query characteristics.
-
-![Beam Search Visualization](docs/images/fig03_beam_search_infinite_context.jpeg)
-
----
-
-## Detailed Setup
-
-### Docker Usage
-
-```bash
-# Pull and run immediately
-docker run -it --rm --network host andrewmang/infinite-context
-
-# Run benchmark
-docker run -it --rm andrewmang/infinite-context infinite-context bench --chunks 100000
-
-# Full stack with Ollama
-docker-compose up -d
-docker-compose exec infinite-context infinite-context chat --model gemma3:1b
+```text
+╔════════════════════════════════════════════════════════════════════════════╗
+║  FINAL RESULTS                                                              ║
+╠════════════════════════════════════════════════════════════════════════════╣
+║  Questions asked:                                                          8 ║
+║  Correct conversation:     8/8 (100%)                                        ║
+║  Correct details:          7/8 (87%)                                        ║
+║  Avg retrieval rank:                                                     1.0 ║
+║  Avg search time:                                                    0.56ms ║
+║  Total tokens searched:                                              750,000 ║
+╚════════════════════════════════════════════════════════════════════════════╝
 ```
 
-### Python API (Recommended - Full HAT Support)
+A question counts under "Correct conversation" when a message from the expected
+conversation is among the 10 results, and under "Correct details" when the model's answer
+contains an expected string, such as `OOMKilled`. "Total tokens searched" is the number of
+messages times 30, an estimate. The search time is HAT's search alone, without embedding the
+question or generating the answer. The eight conversations are placed at random, so another
+run differs. Recorded in
+[`realistic_demo_20260112_144744.json`](realistic_demo_20260112_144744.json) and
+[`docs/DEMO_LOGS.md`](docs/DEMO_LOGS.md).
 
-> The Python API uses real embeddings + HAT retrieval + Ollama. **Note: This is experimental research software, not a production-ready system.**
+### Use it from Python
 
-```bash
-# From the repo (after cloning)
-pip install maturin sentence-transformers
-maturin develop --release
-```
+HAT stores vectors and ids only, so the application keeps its own map from id to text. This
+is how the examples use it:
 
 ```python
-from infinite_context import InfiniteContext
-
-# Initialize - connects to Ollama
-ctx = InfiniteContext(model="gemma3:1b")
-
-# Add information (automatically embedded with sentence-transformers and indexed in HAT)
-ctx.add("My name is Alex and I work on quantum computing.")
-ctx.add("The latest experiment showed 47% improvement in coherence.")
-
-# Chat - HAT retrieves relevant context, injects it into prompt, queries Ollama
-response = ctx.chat("What were the quantum experiment results?")
-print(response)  # References the 47% improvement
-
-# Save memory to disk
-ctx.save("my_memory.hat")
-
-# Load later
-ctx = InfiniteContext.load("my_memory.hat", model="gemma3:1b")
-```
-
-### Low-Level API
-
-```python
-from infinite_context import HatIndex
 from sentence_transformers import SentenceTransformer
 
-# Setup
-embedder = SentenceTransformer('all-MiniLM-L6-v2')
+from infinite_context import HatIndex
+
+embedder = SentenceTransformer("all-MiniLM-L6-v2")
 index = HatIndex.cosine(384)
+text_of = {}  # id -> message
 
-# Add embeddings
-embedding = embedder.encode("Important info", normalize_embeddings=True)
-index.add(embedding.tolist())
 
-# Query
-query_emb = embedder.encode("What's important?", normalize_embeddings=True)
-results = index.near(query_emb.tolist(), k=10)
+def remember(message):
+    vector = embedder.encode(message, normalize_embeddings=True).tolist()
+    text_of[index.add(vector)] = message
 
-# Persist
-index.save("index.hat")
+
+index.new_session()   # a new conversation
+index.new_document()  # a new topic within it
+remember("The pods keep crashing with OOMKilled status after about 30 minutes")
+remember("Memory limits were set to 512Mi but the Java app needs at least 1Gi")
+index.new_document()  # the conversation moves on to another topic
+remember("We moved the nightly backup job to 02:00 so it no longer overlaps the batch run")
+
+question = "What was causing the Kubernetes pods to crash?"
+query = embedder.encode(question, normalize_embeddings=True).tolist()
+context = "\n".join(text_of[r.id] for r in index.near(query, k=2))
+print(context)
 ```
 
----
+Output (run on CPU with sentence-transformers 5.2.0; the search was run from the `arms-hat`
+0.1.0 package, which has the same index code):
 
-## Rust CLI (Benchmarks & Testing)
-
-The Rust CLI is useful for benchmarking HAT performance and testing Ollama connectivity.
-
-> **Note:** For actual chat with HAT memory retrieval, use the Python API above.
-
-```bash
-# Build the CLI
-cargo build --release
-
-# Run HAT performance benchmark
-./target/release/infinite-context bench --chunks 100000
-
-# Test Ollama connection
-./target/release/infinite-context test --model gemma3:1b
-
-# List available models
-./target/release/infinite-context models
+```text
+The pods keep crashing with OOMKilled status after about 30 minutes
+Memory limits were set to 512Mi but the Java app needs at least 1Gi
 ```
 
----
+To have a model answer from those messages, send them to Ollama with the question. This is
+the request the examples make:
 
-## System Requirements
+```python
+import requests
 
-- **Rust**: 1.70+ (for CLI)
-- **Python**: 3.9+ (for Python API)
-- **Ollama**: Any version
-- **RAM**: 4GB minimum
+prompt = f"Conversation history:\n{context}\n\nQuestion: {question}"
+reply = requests.post(
+    "http://localhost:11434/api/generate",
+    json={"model": "gemma3:1b", "prompt": prompt, "stream": False},
+    timeout=120,
+)
+print(reply.json()["response"])
+```
 
----
+`index.save("memory.hat")` writes the index to a file and `HatIndex.load("memory.hat")`
+reads it back; save the id-to-text map beside it.
 
-## Building from Source
+### Known problem
+
+`InfiniteContext.retrieve()` and `InfiniteContext.chat()` (in
+[`python/infinite_context/context.py`](python/infinite_context/context.py)) return the
+wrong messages. The Rust code behind them
+([`src/adapters/python.rs`](src/adapters/python.rs)) asks HAT for the best `k` chunks, then
+pairs the first result with the first message ever stored, the second with the second, and
+so on, instead of looking up the message each result's id belongs to:
+
+```rust
+for (i, r) in results.into_iter().enumerate() {
+    if i < self.texts.len() {
+        retrieved.push((self.texts[i].clone(), r.score));
+    }
+}
+```
+
+So the model is always given the first `k` messages stored, whatever the question. With `k`
+or fewer messages stored, every message comes back anyway, so a short test does not show it.
+This was found by reading the code. Until it is fixed, use `HatIndex` with your own map from
+id to text, as above.
+
+## How it works
+
+The index is HAT: the code under [`src/adapters/index/`](src/adapters/index/) and
+[`src/core/`](src/core/) is the same as in the
+[HAT repository](https://github.com/Lumi-node/HAT), and the
+[HAT README](https://github.com/Lumi-node/HAT#how-it-works) explains it with figures. In
+short:
+
+- **The application declares the tree.** `new_session()` starts a conversation,
+  `new_document()` starts a topic within it (the `InfiniteContext` class calls this
+  `new_topic()`), and `add()` stores one message as a chunk. Nothing is clustered: the tree
+  is the one these calls describe.
+- **Each session and document keeps the mean** of the embeddings under it, updated on every
+  `add()`.
+- **The search keeps the best few at each level.** It compares the question with every
+  session's mean and keeps the best few (the **beam**, `max(3, k)` wide by default), then
+  the documents of those sessions, then compares the messages in the kept documents one by
+  one and returns the best `k`.
+- **The model sees text, not vectors.** The examples join the retrieved messages and put
+  them in the prompt above the question. The Rust Ollama client
+  ([`src/adapters/ollama.rs`](src/adapters/ollama.rs)), used by `InfiniteContext.chat()`,
+  writes them under `RETRIEVED MEMORY:` followed by the question under `USER MESSAGE:`.
+
+Embedding happens on the Python side, with sentence-transformers. The Rust code takes
+vectors and has no embedding model of its own.
+
+## Results
+
+Three demo runs are recorded in this repository, one run each, made on 2026-01-12 with
+`all-MiniLM-L6-v2` embeddings, `gemma3:1b` through Ollama, 10 results per question and the
+default beam. In each, a question counts as found when the target message (or, in the
+first run, a message from the target conversation) is among the 10 results, and the five
+best results are given to the model.
+
+| Run | History | Questions | Found in the top 10 | Answer had the expected detail | Search time (mean) |
+|---|---|---|---|---|---|
+| [`realistic_demo.py`](examples/realistic_demo.py) | 25,000 messages; 8 written conversations among templated notes | 8 | 8, all at rank 1 | 7 of 8 | 0.56 ms |
+| [`wow_demo.py`](examples/wow_demo.py) | 100,000 messages; 4 planted facts among generic notes on 15 technical subjects | 4 | 1 | 1 of the 1 found | 1.03 ms |
+| [`wow_demo_v2.py`](examples/wow_demo_v2.py) | 100,000 messages; 4 planted facts among notes on the same subject as each fact | 4 | 1 | 0 of the 1 found | 0.85 ms |
+
+Sources: [`realistic_demo_20260112_144744.json`](realistic_demo_20260112_144744.json),
+[`wow_demo_results_20260112_144007.json`](wow_demo_results_20260112_144007.json),
+[`wow_demo_v2_20260112_144122.json`](wow_demo_v2_20260112_144122.json). Search time is HAT's
+search alone. The 100,000-message runs hold 1,000 sessions of 10 documents of 10 messages.
+
+The first run is the case HAT is built for: each written conversation fills a whole
+document, so the document's mean is about that conversation. In the other two, each planted
+fact is one message in a document of ten and a session of a hundred.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/figures/missed-fact-dark.svg">
+    <img src="docs/assets/figures/missed-fact-light.svg" alt="A question matches one planted fact in document B, but the other nine messages of document B are filler about something else, so the mean of document B ranks below the mean of document A. Document A is opened and its messages compared; document B is not opened, and the planted fact is never compared." width="812">
+  </picture>
+</p>
+
+The runs do not record why three facts in each were missed. The likely cause is the one
+drawn above: a single message barely moves the mean of its document or session, and with 10
+results the search keeps 10 of the 1,000 sessions, so a session whose mean is about other
+things is never opened and the fact in it is never compared. That has not been tested: the
+runs did not search the same data exhaustively to see whether the planted facts rank in the
+top 10 at all. A wider beam (`HatConfig().with_beam_width(n)`) compares more of the tree, at
+the cost of time.
+
+Earlier versions of this page reported 11.3 million tokens searched in 28 ms with 100%
+accuracy, and a 1,413× context extension for `gemma3:1b`. Those come from a run described
+in [`docs/DEMO_LOGS.md`](docs/DEMO_LOGS.md): 375,000 chunks and four questions, each counted
+as correct when the retrieved chunks came from conversations on the topic asked about. The
+script for that run is not in this repository. The multiplier divided the text stored by
+the model's context window: it measures how much text can be searched, not how much the
+model reads or understands, and it is not used here. The same file has a LongBench table
+whose number of questions, scoring and script are not recorded; it is not cited here.
+
+**Not measured:**
+
+- Whether answers are better with the retrieved history than with none, or than with
+  another retriever: no run has a comparison arm.
+- Real conversation logs: every history above was generated.
+- Exhaustive (exact) search on the same data, so the share of true matches HAT missed is
+  unknown.
+- More than one run per setup, and any model other than `gemma3:1b`.
+- The `InfiniteContext` class end to end (see [Known problem](#known-problem)).
+
+## Reference
+
+### Python API
+
+`from infinite_context import HatIndex, HatConfig, InfiniteContext`
+
+| Call | What it does |
+|---|---|
+| `HatIndex.cosine(dims)` | A new, empty index using cosine similarity |
+| `HatIndex.with_config(dims, config)` | The same, with a `HatConfig` |
+| `HatConfig().with_beam_width(n)` | Sessions and documents kept per level (default 3; never fewer than `k`) |
+| `HatConfig().with_temporal_weight(w)` | Mix recency into the score: 0 is similarity only (default), 1 is recency only |
+| `add(embedding)` | Store a vector in the current document; returns its id (a 32-character hex string) |
+| `add_with_id(id_hex, embedding)` | The same, with your own id |
+| `new_session()`, `new_document()` | Start a new session, or a new document in the current session |
+| `near(query, k)` | The `k` best chunks as `SearchResult` objects (`id`, `score`) |
+| `consolidate()` | Recompute every mean from the stored vectors |
+| `consolidate_full()` | Recompute means, then merge documents of fewer than 3 chunks into a sibling |
+| `stats()`, `len(index)` | Counts of sessions, documents and chunks |
+| `save(path)`, `HatIndex.load(path)` | Write the index to a file and read it back |
+| `to_bytes()`, `HatIndex.from_bytes(data)` | The same, in memory |
+
+`InfiniteContext(model="gemma3:1b")` wraps an index, the embedding model and an Ollama
+client: `add(text, new_session=False, new_topic=False)`, `retrieve(query, k=5)`,
+`chat(message, k=5)` (which also stores the question and the reply), `generate(prompt)`,
+`save(path)` and `InfiniteContext.load(path, model=...)`, which keep the texts in
+`<path>.texts.json` beside the index. `retrieve` and `chat` have the
+[known problem](#known-problem) above, and the `beam_width` argument is accepted but not
+passed to the index.
+
+### Command-line tool
+
+The Rust command `infinite-context` is built without the Python bindings, as the
+[`Dockerfile`](Dockerfile) builds it:
 
 ```bash
-git clone https://github.com/Lumi-node/infinite-context
-cd infinite-context
-
-# Rust CLI
-cargo build --release
+cargo build --release --no-default-features
 ./target/release/infinite-context --help
-
-# Python wheel
-pip install maturin
-maturin develop --release
 ```
 
----
+| Command | What it does |
+|---|---|
+| `bench --chunks 100000` | Builds an index of random vectors (a session every 100, a document every 10) and times 100 runs of one fixed query at `k` = 10. It measures time only, not whether the results are right; its last line extrapolates to 11 million tokens and is not a measurement |
+| `test --model gemma3:1b` | Checks that Ollama answers |
+| `models` | Lists the models Ollama has |
+| `stats --memory <file>` | Counts in a saved index |
+| `chat --model gemma3:1b` | Sends each line to Ollama with no memory: nothing is stored or retrieved |
 
-## Why This Exists
+`chat`, `test` and `models` take `--host` for Ollama (default `http://localhost:11434`);
+none reads `OLLAMA_HOST`. One recorded `bench` run in [`docs/DEMO_LOGS.md`](docs/DEMO_LOGS.md):
+100,000 chunks, built in 846 ms, 0.52 ms per query.
 
-We're exploring whether local, hierarchical retrieval can meaningfully extend context for small LLMs — without sending data to cloud APIs.
+### Docker
 
-![Local Privacy](docs/images/fig12_privacy_infinite_context.jpeg)
+An image built from this repository by
+[`.github/workflows/docker.yml`](.github/workflows/docker.yml) is on Docker Hub as
+`andrewmang/infinite-context` (linux/amd64, last pushed 2026-08-22). It holds the
+command-line tool, the Python package with CPU-only PyTorch, and the examples, and expects
+Ollama on the host. The image is untested as of 2026-12-11, and the workflow's test job
+failed in its recent runs.
 
-**Design goals:**
-- **Local**: Runs on your hardware, data stays on your machine
-- **Free**: No API costs
-- **Fast retrieval**: Sub-millisecond HAT queries in synthetic benchmarks
-- **High retrieval recall**: 100% on synthetic hierarchical test data (real-world accuracy not yet validated)
+```bash
+docker run -it --rm --network host andrewmang/infinite-context
+```
 
-![Model Compatibility](docs/images/fig13_compatability_proven_infinite_context.jpeg)
+[`docker-compose.yml`](docker-compose.yml) starts Ollama beside it and builds the image
+from a clone (`build: .`), so run `docker compose up -d` from the repository root. Inside it,
+pass `--host http://ollama:11434` to the command-line tool.
 
-**Note:** This is a research project exploring an idea, not a finished product. The retrieval layer works well in controlled tests, but end-to-end quality (does the LLM actually give better answers?) needs rigorous evaluation. We are actively working on this.
+### Repository layout
 
----
+```
+src/
+  adapters/index/       the HAT index (the same code as the HAT repository)
+  adapters/ollama.rs    Ollama client
+  adapters/python.rs    PyO3 bindings: the module infinite_context._core
+  core/, ports/         points, ids, similarity, and the index traits
+  main.rs               the infinite-context command
+python/infinite_context/  Python package and the InfiniteContext wrapper
+examples/               realistic_demo.py, wow_demo.py, wow_demo_v2.py and others
+huggingface-space/      the browser demo
+docs/DEMO_LOGS.md       recorded runs
+docs/images/            figures used by earlier versions of this page
+docs/assets/figures/    the figures on this page and the script that draws them
+*.json                  results of the three recorded demo runs
+```
 
-## Research
-
-Based on the Hierarchical Attention Tree (HAT) algorithm. Key hypothesis: conversations naturally form hierarchies (sessions → documents → chunks), and exploiting this structure may enable O(log n) retrieval with high recall. Validating this hypothesis rigorously is ongoing work.
-
----
+[`examples/benchmark_demo.py`](examples/benchmark_demo.py) and
+[`tests/test_core.py`](tests/test_core.py) import `infinite_context.core`, which does not
+exist, so they fail as written; [`examples/quickstart.py`](examples/quickstart.py) tells you
+to `pip install infinite-context`, which installs the unrelated PyPI package.
 
 ## License
 
-MIT
-
----
-
-## Get Started in 10 Seconds
-
-| Method | Command | Notes |
-|--------|---------|-------|
-| **Docker** | `docker run -it --rm --network host andrewmang/infinite-context` | Full setup |
-| **Browser** | [Hugging Face Spaces](https://huggingface.co/spaces/Lumi-node/infinite-context) | Try HAT live |
-| **Source** | `git clone ... && maturin develop --release` | Python API (recommended) |
-
----
-
-<p align="center">
-  <i>An experiment in local, hierarchical AI memory. Contributions and feedback welcome.</i>
-</p>
-
+MIT. See [LICENSE](LICENSE). To cite the method, cite HAT: see the
+[citation in its README](https://github.com/Lumi-node/HAT#citation).
