@@ -27,12 +27,11 @@ from ._core import HatIndex, InfiniteContext as _RustCtx
 
 class InfiniteContext:
     """
-    Give any local LLM unlimited memory.
+    Chat memory for a local model run by Ollama.
 
-    This class provides a complete, batteries-included interface for infinite
-    context with local LLMs. It handles:
+    It handles:
     - Embedding text with sentence-transformers
-    - Indexing in HAT for O(log n) retrieval
+    - Storing it in a HAT index and retrieving the closest messages (beam search)
     - Context injection into Ollama prompts
     - Memory persistence
 

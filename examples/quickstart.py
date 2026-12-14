@@ -2,10 +2,13 @@
 """
 Infinite Context - Quickstart Example
 
-This shows how to give any local LLM unlimited memory in under 20 lines of code.
+Stores a few messages, asks two questions, and lets a local model answer from the
+messages that match each question.
 
 Prerequisites:
-    pip install infinite-context
+    maturin develop --release   (from a clone of this repository; the PyPI package
+                                 named infinite-context is a different project)
+    pip install sentence-transformers
     ollama serve
     ollama pull gemma3:1b
 """

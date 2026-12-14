@@ -1,8 +1,11 @@
-# Real Chat Logs: HAT at Scale
+# Recorded demo runs
 
-**Actual results from production testing with 11.3 million tokens.**
+Runs recorded in January 2026, each run once, on generated conversations.
 
-These aren't simulations - this is real data from HAT retrieving across 375,000 conversation chunks in 28ms.
+The first run indexed 375,000 generated chunks (11.3 million tokens by the estimate of 30
+per chunk) and asked four questions. A question was counted as correct when the retrieved
+chunks came from conversations on the topic asked about, not when one particular message
+was found. The script for that run is not in this repository.
 
 ---
 
@@ -153,39 +156,39 @@ Models Tested:
 | Metric | gemma3:1b | phi4 |
 |--------|-----------|------|
 | Native context | 8,000 tokens | 16,000 tokens |
-| HAT-extended context | 11,300,128 tokens | 11,300,128 tokens |
-| **Context extension** | **1,413x** | **706x** |
+| Text stored (estimate) | 11,300,128 tokens | 11,300,128 tokens |
 | Avg retrieval time | 27.98 ms | 28.13 ms |
-| Retrieval accuracy | **100%** (4/4) | **100%** (4/4) |
+| Questions whose results came from the topic asked about | 4 of 4 | 4 of 4 |
 | Avg generation time | 271 ms | 2,009 ms |
 
----
-
-## What This Proves
-
-1. **Scale works**: 11.3M tokens indexed and searchable in <30ms
-2. **Accuracy preserved**: 100% correct topic retrieval across all queries
-3. **Model agnostic**: Same HAT index works with any Ollama model
-4. **Real speedup**: 1,413x context extension for small models
+The stored text divided by the context window (1,413 for gemma3:1b) measures how much text
+can be searched, not how much the model reads or understands.
 
 ---
 
-## Reproducing These Results
+## What was recorded
+
+1. An index of 375,000 chunks was built in 36.77 s and searched in about 28 ms per question.
+2. For all four questions the retrieved chunks came from conversations on the topic asked
+   about. Whether a single planted message would be found was not tested in this run.
+3. The same index was used with gemma3:1b and phi4.
+4. Whether the answers were better than without the retrieved text was not measured.
+
+---
+
+## Reproducing these results
+
+The script for the 375,000-chunk run (`hat_ollama_integration.py`) is not in this
+repository, so that run cannot be repeated from it. The command-line benchmark below times
+an index of random vectors; it does not check whether the results are right.
 
 ```bash
-# Generate the test data and run benchmarks
-cd /media/lumi-node/Storage2/AI-Research-Lab
-python3 benchmarks/src/hat_ollama_integration.py --models gemma3:1b phi4 --scale large
-
-# Or with infinite-context CLI
 infinite-context bench --chunks 375000
 ```
 
 ---
 
-## Live Benchmark Results (January 2026)
-
-Just ran on local hardware:
+## Command-line benchmark (January 2026)
 
 ```bash
 $ infinite-context bench --chunks 100000
@@ -203,13 +206,16 @@ $ infinite-context bench --chunks 100000
 Estimated capacity: 3,000,000 tokens
 ```
 
-**0.52 milliseconds** to search **3 million tokens**. That's 5,769,230 tokens per second search throughput.
+0.52 ms per query over 100,000 random 384-dimensional vectors, one fixed query run 100
+times. "Estimated capacity" is the number of chunks times 30. The vectors are random, so
+this measures time only.
 
 ---
 
-## LongBench Academic Validation
+## LongBench table (conditions not recorded)
 
-Tested on THUDM/LongBench (peer-reviewed benchmark dataset):
+A table on THUDM/LongBench. The number of questions, the scoring and the script are not
+recorded, so it cannot be checked or repeated:
 
 | Dataset | HAT R@1 | Flat R@1 | HAT Speedup |
 |---------|---------|----------|-------------|
@@ -218,20 +224,12 @@ Tested on THUDM/LongBench (peer-reviewed benchmark dataset):
 | narrativeqa | 30.0% | 32.0% | **3.22x** |
 | passage_retrieval_en | 54.5% | 90.0% | **5.81x** |
 
-HAT excels on hierarchically-structured data (conversations, multi-document QA).
-Trade-off is clear: HAT sacrifices some recall on unstructured data for massive speedup.
+In this table HAT's R@1 is within 2 points of flat search on three datasets and lower on
+passage_retrieval_en (54.5% against 90.0%).
 
 ---
 
-## The Bottom Line
-
-A **gemma3:1b** model with only **8K native context** correctly answered questions about conversations spanning **11.3 million tokens** - conversations it never saw directly. HAT retrieved the relevant context in **28 milliseconds** with **100% accuracy**.
-
-**This is infinite context in practice.**
-
----
-
-## NEW: Realistic Question Answering Test (January 2026)
+## Realistic question answering (January 2026)
 
 Ran `realistic_demo.py` with 500 conversations, 25,000 messages, 750K tokens.
 Questions are natural things a developer would actually ask:
@@ -262,20 +260,22 @@ Questions are natural things a developer would actually ask:
 | "What password hashing did we upgrade to?" | YES | 1 | YES (bcrypt) |
 | "How much did we reduce frontend build time?" | YES | 1 | YES (45 seconds) |
 
-**ALL 8 conversations found at rank 1. 7/8 LLM answers contained the exact expected detail.**
+All 8 conversations were found at rank 1, and 7 of 8 answers contained the expected
+detail. One run; recorded in `realistic_demo_20260112_144744.json`.
 
 ---
 
 ## Try It Yourself
 
-### Docker (Easiest)
+### Docker
 ```bash
 docker pull andrewmang/infinite-context
 docker run -it andrewmang/infinite-context
 ```
 
 ### Hugging Face Spaces (No Install)
-Visit: [huggingface.co/spaces/your-username/infinite-context](https://huggingface.co/spaces)
+Visit: [huggingface.co/spaces/Lumi-node/infinite-context](https://huggingface.co/spaces/Lumi-node/infinite-context)
+(a Python re-implementation of HAT; it shows retrieved passages and runs no model)
 
 ### Local Install
 ```bash
@@ -284,7 +284,3 @@ cd infinite-context
 cargo build --release
 ./target/release/infinite-context bench --chunks 100000
 ```
-
----
-
-**Goal: Zero install, zero config. Just run.**

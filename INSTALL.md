@@ -1,6 +1,6 @@
 # Installation Guide
 
-Get infinite context running in under 5 minutes.
+Build Infinite Context from source and run it with a local model through Ollama.
 
 ## Quick Install (From Source)
 
@@ -66,7 +66,7 @@ ctx = InfiniteContext(model="gemma3:1b")
 # Add information to memory
 ctx.add("My name is Alex and I work on quantum computing.")
 
-# Chat with infinite memory!
+# Ask a question: the closest stored messages go in the prompt
 response = ctx.chat("What's my name?")
 print(response)
 ```
@@ -127,10 +127,7 @@ ollama pull gemma3:1b  # Uses ~1GB RAM
 | Python | 3.9 | 3.11+ |
 | GPU | Not required | Nice to have |
 
-The embedding model uses CPU by default. For faster embeddings with GPU:
-```bash
-pip install sentence-transformers[gpu]
-```
+The embedding model runs on the CPU unless the installed PyTorch build supports a GPU.
 
 ---
 
@@ -145,5 +142,5 @@ docker run -it --rm --network host andrewmang/infinite-context
 ## Next Steps
 
 1. [Quickstart Example](examples/quickstart.py)
-2. [Benchmark Demo](examples/benchmark_demo.py)
-3. [CLI Reference](README.md#cli-reference)
+2. [Realistic demo](examples/realistic_demo.py)
+3. [Command-line tool](README.md#command-line-tool)

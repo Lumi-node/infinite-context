@@ -2,15 +2,14 @@
 """
 Infinite Context - Benchmark Demo
 
-Demonstrates HAT's performance at scale:
-- 11M+ tokens indexed
-- 100% retrieval accuracy
-- ~28ms query latency
+Indexes generated conversations with HAT and times retrieval by topic.
 
-This replicates the benchmarks from the research paper.
+Known problem: this script imports `infinite_context.core.HATIndex`, which does not
+exist in this package (it is `infinite_context.HatIndex`, with a different API), so it
+fails at import as written. Recorded runs and their conditions are in the README.
 
 Prerequisites:
-    pip install infinite-context
+    maturin develop --release   (from a clone of this repository)
     ollama serve
     ollama pull gemma3:1b phi4
 """
@@ -109,7 +108,7 @@ def run_benchmark():
     """Run the full benchmark."""
     print("=" * 70)
     print("  INFINITE CONTEXT BENCHMARK")
-    print("  Demonstrating 11M+ token indexing with 100% retrieval accuracy")
+    print("  HAT retrieval by topic over generated conversations")
     print("=" * 70)
 
     # Load embedding model
@@ -205,12 +204,8 @@ def run_benchmark():
     # Scale up message
     if SCALE != 'large':
         print(f"\nThis was a {SCALE} scale demo.")
-        print("For full 11M token benchmark, change SCALE to 'large' in the script.")
-        print("Expected results at large scale:")
-        print("  - 11.3M tokens indexed")
-        print("  - ~37s build time")
-        print("  - ~28ms average query latency")
-        print("  - 100% retrieval accuracy")
+        print("For 375,000 messages (about 11 million tokens at 30 per message),")
+        print("change SCALE to 'large' in the script.")
 
 
 if __name__ == "__main__":

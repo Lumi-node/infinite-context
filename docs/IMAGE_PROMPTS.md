@@ -9,7 +9,7 @@ Technical documentation visuals for the HAT (Hierarchical Attention Tree) paper 
 Copy this block before every image generation prompt for visual consistency:
 
 ```
-CONTEXT: Technical figure for "Infinite Context" - a research project enabling local LLMs to access 11M+ tokens of memory via Hierarchical Attention Trees (HAT). This is academic-grade open source software, similar in presentation to papers from NeurIPS/ICML or flagship GitHub projects like LangChain, Ollama, or Hugging Face Transformers.
+CONTEXT: Technical figure for "Infinite Context" - a research prototype that keeps chat history outside a local language model, stores it in a Hierarchical Attention Tree (HAT) index, and puts the few stored messages that match a question in the model's prompt, through Ollama.
 
 VISUAL STYLE:
 - Dark mode technical illustration (#0d1117 background)
@@ -20,10 +20,10 @@ VISUAL STYLE:
 
 WHAT THIS PROJECT IS:
 - HAT = Hierarchical Attention Tree (3-level index: Session → Document → Chunk)
-- Beam search retrieval: O(log n) complexity, 0.51ms latency at 3M tokens
-- 100% retrieval accuracy on hierarchical conversation data
-- Works with any Ollama model (Gemma, Phi, Llama, Mistral)
-- Fully local, privacy-preserving, no API costs
+- Beam search retrieval: keeps the best few sessions, then documents, then compares chunks; approximate, so a message in a session or document that is not kept is never compared
+- Recorded runs (README, Results): one run found the right conversation for 8 of 8 questions; two runs over 100,000 messages found 1 of 4 planted facts each
+- Sends the retrieved text and the question to a model run by Ollama; recorded runs used gemma3:1b
+- Runs on the local machine; no hosted API
 ```
 
 ---
@@ -34,7 +34,7 @@ WHAT THIS PROJECT IS:
 
 **Prompt:**
 ```
-Technical diagram on dark background (#0d1117). Left side: input arrow with label "Query". Center: three stacked horizontal rounded rectangles connected by vertical arrows. Top box labeled "Embed (sentence-transformers)", middle box labeled "HAT Beam Search" with cyan highlight, bottom box labeled "Context Injection". Right side: output arrow with label "Response". Below the diagram: stats bar reading "11M+ tokens | 0.51ms | 100% accuracy". Clean vector style, thin white lines, cyan accent color for highlights. Minimal, no decorations.
+Technical diagram on dark background (#0d1117). Left side: input arrow with label "Query". Center: three stacked horizontal rounded rectangles connected by vertical arrows. Top box labeled "Embed (sentence-transformers)", middle box labeled "HAT Beam Search" with cyan highlight, bottom box labeled "Context Injection". Right side: output arrow with label "Response". Clean vector style, thin white lines, cyan accent color for highlights. Minimal, no decorations.
 ```
 
 ---
@@ -45,7 +45,7 @@ Technical diagram on dark background (#0d1117). Left side: input arrow with labe
 
 **Prompt:**
 ```
-Technical tree diagram on dark background (#0d1117). Single root node at top labeled "Index". Three large circular nodes on second level connected to root, each labeled "Session". Each session connects to 3-4 medium circular nodes labeled "Document". Each document connects to 5-6 small circular nodes labeled "Chunk". All connections are thin straight lines. Top level cyan, middle level lighter blue, bottom level white. Side annotation: "O(log n) beam search". Clean geometric style.
+Technical tree diagram on dark background (#0d1117). Single root node at top labeled "Index". Three large circular nodes on second level connected to root, each labeled "Session". Each session connects to 3-4 medium circular nodes labeled "Document". Each document connects to 5-6 small circular nodes labeled "Chunk". All connections are thin straight lines. Top level cyan, middle level lighter blue, bottom level white. Side annotation: "beam search". Clean geometric style.
 ```
 
 ---
@@ -56,7 +56,7 @@ Technical tree diagram on dark background (#0d1117). Single root node at top lab
 
 **Prompt:**
 ```
-Technical diagram on dark background (#0d1117). Three horizontal rows of circles showing beam search pruning. Top row labeled "Sessions (n=847)": 8 circles, 3 highlighted in cyan, 5 grayed out. Middle row labeled "Documents (n=12,340)": 12 circles beneath highlighted sessions, 3 highlighted, rest grayed. Bottom row labeled "Chunks (n=375,000)": 15 small circles, top 5 highlighted with cyan connecting to output arrow. Right side annotations: "beam_width=10", "top-k=5". Bottom text: "Total comparisons: ~35 vs 375,000 (brute force)". Clean vector style.
+Technical diagram on dark background (#0d1117). Three horizontal rows of circles showing beam search pruning. Top row labeled "Sessions": 8 circles, 3 highlighted in cyan, 5 grayed out. Middle row labeled "Documents": 12 circles beneath highlighted sessions, 3 highlighted, rest grayed. Bottom row labeled "Chunks": 15 small circles, top 5 highlighted with cyan connecting to output arrow. Right side annotations: "beam_width=10", "top-k=5". Bottom text: "Compared: every session, the documents of kept sessions, the chunks of kept documents". Clean vector style.
 ```
 
 ---
@@ -67,7 +67,7 @@ Technical diagram on dark background (#0d1117). Three horizontal rows of circles
 
 **Prompt:**
 ```
-Technical line graph on dark background (#0d1117). X-axis labeled "Indexed Tokens" from 0 to 10M. Y-axis labeled "Query Latency (ms)" from 0 to 500ms. Orange/red line curves steeply upward labeled "Flat Index O(n)". Cyan line stays nearly flat along bottom labeled "HAT O(log n)". Data point callout on cyan line: "11M tokens: 0.51ms". Subtle grid lines. Clean minimal chart style.
+Do not generate this figure. A chart is plotted from data in the repository, never drawn by an image model, and the repository has no measurement for this one: no run times HAT against a flat index over a range of index sizes.
 ```
 
 ---
@@ -78,7 +78,7 @@ Technical line graph on dark background (#0d1117). X-axis labeled "Indexed Token
 
 **Prompt:**
 ```
-Horizontal bar chart on dark background (#0d1117). Title: "Retrieval Accuracy on Multi-Session Benchmark". Three horizontal bars. Top bar labeled "HAT (hierarchical)" reaches 100% mark in cyan, showing "100%". Middle bar labeled "RAG (semantic)" reaches 70% mark in gray, showing "~70%". Bottom bar labeled "Recent-K (naive)" reaches 45% mark in darker gray, showing "~45%". Subtle grid lines at 25%, 50%, 75%, 100% marks. Clean minimal style.
+Do not generate this figure. A chart is plotted from data in the repository, never drawn by an image model, and the repository has no measurement for this one: no run compares HAT with semantic search or with the most recent messages.
 ```
 
 ---
@@ -100,7 +100,7 @@ Technical diagram on dark background (#0d1117). Three-level tree structure. Bott
 
 **Prompt:**
 ```
-Technical diagram on dark background (#0d1117). Left side: small rectangle labeled "8K native context". Center: large transformation arrow with "1,413x" multiplier. Right side: very large rectangle labeled "11.3M effective context" (represented as nested grid showing scale). Bottom label: "gemma3:1b + HAT". Clean geometric style, cyan accents.
+Do not generate this figure. Dividing the text stored by the model's context window measures how much text can be searched, not how much the model reads or understands, so it is not a context extension.
 ```
 
 ---
@@ -122,7 +122,7 @@ Technical block diagram on dark background (#0d1117). Four rounded rectangles in
 
 **Prompt:**
 ```
-Technical sequence diagram on dark background (#0d1117). Four vertical swim lanes labeled "User", "Embedder", "HAT Index", "Ollama". Horizontal arrows showing flow: "1. Query" from User to Embedder, "2. Embed (5ms)" to HAT Index, "3. Beam Search (0.51ms)", "4. Top-K Context" to Ollama, "5. Generate", "6. Response" back to User. Bottom: "~500ms end-to-end". Clean UML-style, time flows downward.
+Technical sequence diagram on dark background (#0d1117). Four vertical swim lanes labeled "User", "Embedder", "HAT Index", "Ollama". Horizontal arrows showing flow: "1. Query" from User to Embedder, "2. Embed" to HAT Index, "3. Beam Search", "4. Top-K Context" to Ollama, "5. Generate", "6. Response" back to User. No timings. Clean UML-style, time flows downward.
 ```
 
 ---
@@ -133,7 +133,7 @@ Technical sequence diagram on dark background (#0d1117). Four vertical swim lane
 
 **Prompt:**
 ```
-Technical diagram on dark background (#0d1117). Vertical stack of rectangles representing .hat file structure. Top section (small): "Header (4 bytes)". Middle section: "JSON Metadata". Bottom section (large): "Serialized Sessions → Documents → Chunks". Byte offset markers on left side. Title: ".hat binary format". Note: "Portable across models". Binary/hex aesthetic with clean lines.
+Technical diagram on dark background (#0d1117). Vertical stack of rectangles representing .hat file structure (see src/adapters/index/persistence.rs). Top section (small): "Header (32 bytes): magic HAT, version, dimensions, container count, root id". Large middle section: "Containers: id, level, timestamp, child ids, centroid". Small section: "Active session and document (32 bytes)". Bottom (small, dashed): "Router weights (optional)". Byte offset markers on left side. Title: ".hat binary format". Note: "Message texts are kept beside it in <path>.texts.json". Binary/hex aesthetic with clean lines.
 ```
 
 ---
@@ -144,7 +144,7 @@ Technical diagram on dark background (#0d1117). Vertical stack of rectangles rep
 
 **Prompt:**
 ```
-Technical dashboard on dark background (#0d1117). 2x2 grid of panels. Top-left: bar chart titled "Query Latency" showing bars for 100K, 200K, 375K chunks. Top-right: line chart titled "Scaling Curve" showing tokens vs time. Bottom-left: large stat display "375K chunks indexed in 37s". Bottom-right: table showing model comparison (gemma3:1b 1413x, phi4 706x, llama3.2 1413x). Clean data dashboard style.
+Technical dashboard on dark background (#0d1117). 2x2 grid of panels. Do not generate this figure. Charts and recorded numbers belong in tables and charts plotted from the files in the repository (README, Results), not in a generated image.
 ```
 
 ---
@@ -155,7 +155,7 @@ Technical dashboard on dark background (#0d1117). 2x2 grid of panels. Top-left: 
 
 **Prompt:**
 ```
-Technical diagram on dark background (#0d1117). Center: computer icon labeled "Your machine". Inside dotted circle boundary: database icon labeled "Memory", brain icon labeled "LLM", document icons labeled "Data". Outside boundary: cloud icons with red X marks, labeled "No cloud required". Bottom tagline: "100% local, 100% private". Clean iconographic style, cyan accents.
+Technical diagram on dark background (#0d1117). Center: computer icon labeled "Your machine". Inside dotted circle boundary: database icon labeled "Memory", brain icon labeled "LLM", document icons labeled "Data". Outside boundary: cloud icons with red X marks, labeled "No cloud required". Bottom tagline: "Runs on your machine". Clean iconographic style, cyan accents.
 ```
 
 ---
@@ -166,7 +166,7 @@ Technical diagram on dark background (#0d1117). Center: computer icon labeled "Y
 
 **Prompt:**
 ```
-Technical hub diagram on dark background (#0d1117). Central node labeled "HAT Index". Six surrounding nodes connected by cyan lines: "gemma3:1b (1413x)", "phi4 (706x)", "llama3.2 (1413x)", "mistral (1413x)", "qwen (706x)", "any model...". All connections highlighted to show universal compatibility. Clean network/hub diagram style.
+Technical hub diagram on dark background (#0d1117). Central node labeled "HAT Index". Surrounding node "Ollama" connected by a cyan line, and beyond it model names: "gemma3:1b", "phi4" (the models in the recorded runs) and "other Ollama models" in gray, dashed, as untested. Clean network/hub diagram style.
 ```
 
 ---

@@ -1,4 +1,4 @@
-CONTEXT: Technical figure for "Infinite Context" - a research project enabling local LLMs to access 11M+ tokens of memory via Hierarchical Attention Trees (HAT). This is academic-grade open source software, similar in presentation to papers from NeurIPS/ICML or flagship GitHub projects like LangChain, Ollama, or Hugging Face Transformers.
+CONTEXT: Technical figure for "Infinite Context" - a research prototype that keeps chat history outside a local language model, stores it in a Hierarchical Attention Tree (HAT) index, and puts the few stored messages that match a question in the model's prompt, through Ollama.
 
 VISUAL STYLE:
 - Dark mode technical illustration (#0d1117 background)
@@ -9,13 +9,13 @@ VISUAL STYLE:
 
 WHAT THIS PROJECT IS:
 - HAT = Hierarchical Attention Tree (3-level index: Session → Document → Chunk)
-- Beam search retrieval: O(log n) complexity, 0.51ms latency at 3M tokens
-- 100% retrieval accuracy on hierarchical conversation data
-- Works with any Ollama model (Gemma, Phi, Llama, Mistral)
-- Fully local, privacy-preserving, no API costs
+- Beam search retrieval: keeps the best few sessions, then documents, then compares chunks; approximate, so a message in a session or document that is not kept is never compared
+- Recorded runs (README, Results): one run found the right conversation for 8 of 8 questions; two runs over 100,000 messages found 1 of 4 planted facts each
+- Sends the retrieved text and the question to a model run by Ollama; recorded runs used gemma3:1b
+- Runs on the local machine; no hosted API
 
 ---
 
 FIGURE 4: Complexity Comparison Chart
 
-Technical line graph on dark background (#0d1117). X-axis labeled "Indexed Tokens" from 0 to 10M. Y-axis labeled "Query Latency (ms)" from 0 to 500ms. Orange/red line curves steeply upward labeled "Flat Index O(n)". Cyan line stays nearly flat along bottom labeled "HAT O(log n)". Data point callout on cyan line: "11M tokens: 0.51ms". Subtle grid lines. Clean minimal chart style.
+Do not generate this figure. A chart is plotted from data in the repository, never drawn by an image model, and the repository has no measurement for this one: no run times HAT against a flat index over a range of index sizes.

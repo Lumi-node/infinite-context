@@ -1,7 +1,7 @@
 #!/bin/bash
 # Infinite Context - One-Line Installer
 #
-# Usage: curl -sSL https://raw.githubusercontent.com/Lumi-node/infinite-context/main/install.sh | bash
+# Usage: curl -sSL https://raw.githubusercontent.com/Lumi-node/infinite-context/master/install.sh | bash
 #
 # This script:
 #   1. Detects your OS
@@ -13,7 +13,7 @@ set -e
 
 echo "╔══════════════════════════════════════════════════════════════════╗"
 echo "║       INFINITE CONTEXT - One-Line Installer                      ║"
-echo "║       Give any local LLM unlimited memory                        ║"
+echo "║       Chat memory for local models through Ollama                ║"
 echo "╚══════════════════════════════════════════════════════════════════╝"
 echo
 
@@ -179,4 +179,4 @@ echo "  Run the realistic demo:"
 echo "    cd $INSTALL_DIR && source .venv/bin/activate"
 echo "    python examples/realistic_demo.py"
 echo
-success "Enjoy unlimited memory!"
+success "Done."

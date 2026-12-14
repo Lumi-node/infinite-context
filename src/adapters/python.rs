@@ -103,7 +103,8 @@ impl PyHatStats {
 
 /// Hierarchical Attention Tree Index
 ///
-/// O(log n) retrieval with 100% accuracy by exploiting conversation hierarchy.
+/// Beam search down a session -> document -> chunk tree. Approximate: a chunk whose
+/// session or document mean does not rank in the beam is never compared.
 #[pyclass(name = "HatIndex")]
 pub struct PyHatIndex {
     inner: RustHatIndex,
@@ -235,9 +236,9 @@ impl PyHatIndex {
 // Infinite Context (High-Level API)
 // =============================================================================
 
-/// High-level infinite context interface
+/// High-level interface: a HAT index, the text of each stored message, and an Ollama client.
 ///
-/// Combines HAT indexing with Ollama for plug-and-play infinite memory.
+/// Embeddings are computed by the caller (the Python wrapper uses sentence-transformers).
 ///
 /// Example:
 ///     ctx = InfiniteContext("gemma3:1b")
@@ -475,7 +476,7 @@ fn infinite_context(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<PyHatStats>()?;
     m.add_class::<PyInfiniteContext>()?;
 
-    m.add("__doc__", "Infinite Context: Give any local LLM unlimited memory. 11M+ tokens, 28ms, 100% accuracy.")?;
+    m.add("__doc__", "Infinite Context: chat memory for local models through Ollama. Stores messages in a HAT index and puts the few that match a question in the prompt. Research prototype.")?;
     m.add("__version__", env!("CARGO_PKG_VERSION"))?;
 
     Ok(())

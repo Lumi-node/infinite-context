@@ -1,4 +1,4 @@
-CONTEXT: Technical figure for "Infinite Context" - a research project enabling local LLMs to access 11M+ tokens of memory via Hierarchical Attention Trees (HAT). This is academic-grade open source software, similar in presentation to papers from NeurIPS/ICML or flagship GitHub projects like LangChain, Ollama, or Hugging Face Transformers.
+CONTEXT: Technical figure for "Infinite Context" - a research prototype that keeps chat history outside a local language model, stores it in a Hierarchical Attention Tree (HAT) index, and puts the few stored messages that match a question in the model's prompt, through Ollama.
 
 VISUAL STYLE:
 - Dark mode technical illustration (#0d1117 background)
@@ -9,13 +9,13 @@ VISUAL STYLE:
 
 WHAT THIS PROJECT IS:
 - HAT = Hierarchical Attention Tree (3-level index: Session → Document → Chunk)
-- Beam search retrieval: O(log n) complexity, 0.51ms latency at 3M tokens
-- 100% retrieval accuracy on hierarchical conversation data
-- Works with any Ollama model (Gemma, Phi, Llama, Mistral)
-- Fully local, privacy-preserving, no API costs
+- Beam search retrieval: keeps the best few sessions, then documents, then compares chunks; approximate, so a message in a session or document that is not kept is never compared
+- Recorded runs (README, Results): one run found the right conversation for 8 of 8 questions; two runs over 100,000 messages found 1 of 4 planted facts each
+- Sends the retrieved text and the question to a model run by Ollama; recorded runs used gemma3:1b
+- Runs on the local machine; no hosted API
 
 ---
 
 FIGURE 11: Benchmark Results Dashboard
 
-Technical dashboard on dark background (#0d1117). 2x2 grid of panels. Top-left: bar chart titled "Query Latency" showing bars for 100K, 200K, 375K chunks. Top-right: line chart titled "Scaling Curve" showing tokens vs time. Bottom-left: large stat display "375K chunks indexed in 37s". Bottom-right: table showing model comparison (gemma3:1b 1413x, phi4 706x, llama3.2 1413x). Clean data dashboard style.
+Technical dashboard on dark background (#0d1117). 2x2 grid of panels. Do not generate this figure. Charts and recorded numbers belong in tables and charts plotted from the files in the repository (README, Results), not in a generated image.

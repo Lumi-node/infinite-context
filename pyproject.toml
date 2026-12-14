@@ -5,7 +5,7 @@ build-backend = "maturin"
 [project]
 name = "infinite-context"
 version = "0.1.0"
-description = "Give any local LLM unlimited memory. 11M+ tokens, 28ms latency, 100% accuracy."
+description = "Chat memory for local models through Ollama: stores messages in a HAT index and puts the few that match a question in the prompt. Research prototype."
 readme = "README.md"
 license = {text = "MIT"}
 authors = [
@@ -28,7 +28,7 @@ keywords = [
     "hat"
 ]
 classifiers = [
-    "Development Status :: 4 - Beta",
+    "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
     "Intended Audience :: Science/Research",
     "License :: OSI Approved :: MIT License",

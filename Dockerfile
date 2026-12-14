@@ -1,9 +1,10 @@
-# Infinite Context - Give any local LLM unlimited memory
+# Infinite Context - chat memory for local models through Ollama (research prototype)
 #
 # Public image: docker pull andrewmang/infinite-context
 # Run: docker run -it andrewmang/infinite-context
 #
-# 100% conversation retrieval | 0.56ms search | 750K+ tokens
+# Holds the Rust command-line tool, the Python package (CPU-only PyTorch) and the
+# examples. Ollama runs outside the container.
 
 FROM python:3.11-slim-bookworm AS builder
 
@@ -43,7 +44,7 @@ RUN maturin build --release --features python -o /wheels
 FROM python:3.11-slim-bookworm
 
 LABEL maintainer="Andrew Young"
-LABEL description="Infinite Context - Give any local LLM unlimited memory. 100% retrieval accuracy, sub-millisecond latency."
+LABEL description="Infinite Context - chat memory for local models through Ollama: stores messages in a HAT index and puts the few that match a question in the prompt. Research prototype."
 LABEL version="0.1.0"
 
 # Install runtime dependencies
@@ -82,4 +83,4 @@ HEALTHCHECK --interval=30s --timeout=10s --start-period=5s \
     CMD infinite-context --help > /dev/null || exit 1
 
 # Show help by default
-CMD ["sh", "-c", "echo '╔═══════════════════════════════════════════════════════════════╗' && echo '║  INFINITE CONTEXT - Unlimited LLM Memory                      ║' && echo '╠═══════════════════════════════════════════════════════════════╣' && echo '║  Commands:                                                    ║' && echo '║    infinite-context bench --chunks 100000                     ║' && echo '║    infinite-context chat --model gemma3:1b                    ║' && echo '║    python examples/realistic_demo.py                          ║' && echo '╠═══════════════════════════════════════════════════════════════╣' && echo '║  Make sure Ollama is running on your host machine!            ║' && echo '║    ollama serve                                               ║' && echo '╚═══════════════════════════════════════════════════════════════╝' && exec /bin/bash"]
+CMD ["sh", "-c", "echo '╔═══════════════════════════════════════════════════════════════╗' && echo '║  INFINITE CONTEXT - chat memory for local models (prototype)  ║' && echo '╠═══════════════════════════════════════════════════════════════╣' && echo '║  Commands:                                                    ║' && echo '║    infinite-context bench --chunks 100000                     ║' && echo '║    infinite-context chat --model gemma3:1b                    ║' && echo '║    python examples/realistic_demo.py                          ║' && echo '╠═══════════════════════════════════════════════════════════════╣' && echo '║  Make sure Ollama is running on your host machine!            ║' && echo '║    ollama serve                                               ║' && echo '╚═══════════════════════════════════════════════════════════════╝' && exec /bin/bash"]

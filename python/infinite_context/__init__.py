@@ -1,7 +1,8 @@
 """
-Infinite Context - Give any local LLM unlimited memory.
+Infinite Context: chat memory for local models through Ollama.
 
-11M+ tokens | 28ms latency | 100% accuracy
+Stores messages in a HAT index and puts the few that match a question in the
+prompt. Research prototype.
 
 Quick Start:
     from infinite_context import InfiniteContext
@@ -16,8 +17,10 @@ Low-Level API:
 
     embedder = SentenceTransformer('all-MiniLM-L6-v2')
     index = HatIndex.cosine(384)
-    index.add(embedder.encode("text"))
-    results = index.near(embedder.encode("query"), k=10)
+    text_of = {}  # HAT stores vectors and ids; keep the text yourself
+    text_of[index.add(embedder.encode("text").tolist())] = "text"
+    results = index.near(embedder.encode("query").tolist(), k=10)
+    texts = [text_of[r.id] for r in results]
 """
 
 __version__ = "0.1.0"

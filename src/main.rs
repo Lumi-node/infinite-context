@@ -1,6 +1,6 @@
 //! Infinite Context CLI
 //!
-//! Give any local LLM unlimited memory from the command line.
+//! Command-line tool: HAT timing benchmark, saved-index statistics, and Ollama checks.
 //!
 //! Usage:
 //!     infinite-context chat --model gemma3:1b
@@ -16,12 +16,12 @@ use infinite_context::adapters::index::HatIndex;
 use infinite_context::ports::Near;
 use infinite_context::core::{Point, Id};
 
-/// Infinite Context - Give any local LLM unlimited memory
+/// Infinite Context command-line tool
 #[derive(Parser)]
 #[command(name = "infinite-context")]
 #[command(author = "Andrew Young")]
 #[command(version)]
-#[command(about = "11M+ tokens | 28ms latency | 100% accuracy", long_about = None)]
+#[command(about = "Chat memory for local models through Ollama (research prototype): HAT benchmark, index stats and Ollama checks", long_about = None)]
 struct Cli {
     #[command(subcommand)]
     command: Commands,
@@ -29,7 +29,7 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Commands {
-    /// Interactive chat with infinite memory
+    /// Chat with an Ollama model (no memory: nothing is stored or retrieved)
     Chat {
         /// Ollama model to use
         #[arg(short, long, default_value = "gemma3:1b")]
@@ -92,7 +92,7 @@ fn expand_path(path: &str) -> PathBuf {
 
 fn cmd_chat(model: &str, memory_path: &str, host: &str) {
     println!("╔══════════════════════════════════════════════════════════════════╗");
-    println!("║           INFINITE CONTEXT - Unlimited LLM Memory                ║");
+    println!("║           INFINITE CONTEXT - Ollama chat (no memory)             ║");
     println!("╠══════════════════════════════════════════════════════════════════╣");
     println!("║  Model: {:<55} ║", model);
     println!("║  Commands: /quit, /new (new session), /stats                     ║");
@@ -111,8 +111,8 @@ fn cmd_chat(model: &str, memory_path: &str, host: &str) {
 
     println!("Connected to Ollama. Model: {}", model);
     println!();
-    println!("Note: For full infinite context, use the Python API with sentence-transformers.");
-    println!("This CLI demonstrates the Ollama integration.");
+    println!("Note: this chat stores and retrieves nothing. For memory, use the Python API");
+    println!("with sentence-transformers (see the README).");
     println!();
 
     let stdin = io::stdin();
@@ -347,7 +347,7 @@ fn cmd_bench(chunks: usize, dims: usize) {
     let est_tokens = chunks * 30;  // ~30 tokens per chunk average
     println!();
     println!("Estimated capacity: {} tokens", est_tokens);
-    println!("At 11M tokens: ~{:.0}ms query latency (extrapolated)", avg_query_ms * (11_000_000.0 / est_tokens as f64).log2());
+    println!("(chunks x 30, an estimate; timing only, the results are not checked)");
 }
 
 fn main() {
