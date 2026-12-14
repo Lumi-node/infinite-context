@@ -1,9 +1,11 @@
 name: Build Python Wheels
 
+# Builds wheels and an sdist and keeps them as workflow artifacts. It never publishes.
+# The PyPI project named infinite-context belongs to someone else, so this workflow
+# runs only when started by hand, and must not get a publish step (or a tag or push
+# trigger) until this package has a distribution name of its own.
 on:
-  push:
-    tags: ['v*']
-  workflow_dispatch:  # Manual trigger
+  workflow_dispatch:
 
 permissions:
   contents: read
