@@ -44,26 +44,31 @@ __all__ = [
 
 
 def cli_main():
-    """Entry point for the CLI."""
+    """Run the Rust command-line tool `infinite-context` if it is on PATH.
+
+    The wheel does not contain the Rust binary and installs no console script, so
+    this is not run by `pip install`. If a script that calls this function is itself
+    on PATH under the same name, it is skipped, so the function never runs itself.
+    """
     import subprocess
     import sys
     import os
+    import shutil
 
-    # Find the Rust binary
-    # When installed via pip, the binary should be in the same bin directory
     bin_name = "infinite-context"
     if sys.platform == "win32":
         bin_name += ".exe"
 
-    # Try to find it in PATH or alongside Python
-    import shutil
     binary = shutil.which(bin_name)
+    if binary and sys.argv and os.path.realpath(binary) == os.path.realpath(sys.argv[0]):
+        binary = None  # that is this Python script, not the Rust binary
 
     if binary:
         result = subprocess.run([binary] + sys.argv[1:])
         sys.exit(result.returncode)
     else:
-        print("Error: infinite-context binary not found.")
-        print("The Rust CLI binary should be installed alongside the Python package.")
-        print("Try: cargo install --path . (from the repo root)")
+        print("Error: the Rust command-line tool infinite-context was not found on PATH.")
+        print("Build it from the repository root:")
+        print("  cargo build --release --no-default-features")
+        print("  ./target/release/infinite-context --help")
         sys.exit(1)

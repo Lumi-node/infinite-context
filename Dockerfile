@@ -54,15 +54,16 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 WORKDIR /app
 
-# Copy Rust CLI binary
-COPY --from=builder /build/target/release/infinite-context /usr/local/bin/
-
-# Install Python package with CPU-only PyTorch (saves ~5GB and massive RAM)
+# Install Python package with CPU-only PyTorch (avoids the CUDA build of torch)
 # Install torch CPU-only FIRST to prevent pulling CUDA version
 COPY --from=builder /wheels/*.whl /tmp/
 RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu && \
     pip install --no-cache-dir /tmp/*.whl sentence-transformers numpy && \
     rm -rf /tmp/*.whl /root/.cache/pip
+
+# Copy the Rust CLI binary after pip, so nothing pip writes to /usr/local/bin can
+# replace it. (A console script named infinite-context once did, and it called itself.)
+COPY --from=builder /build/target/release/infinite-context /usr/local/bin/
 
 # Copy examples for users to try
 COPY examples ./examples

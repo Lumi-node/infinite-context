@@ -53,9 +53,6 @@ dev = [
     "maturin>=1.4.0",
 ]
 
-[project.scripts]
-infinite-context = "infinite_context:cli_main"
-
 [project.urls]
 Homepage = "https://github.com/Lumi-node/infinite-context"
 Documentation = "https://github.com/Lumi-node/infinite-context#readme"

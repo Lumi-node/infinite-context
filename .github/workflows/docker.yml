@@ -17,6 +17,8 @@ jobs:
     permissions:
       contents: read
       packages: write
+    outputs:
+      digest: ${{ steps.push.outputs.digest }}
 
     steps:
       - name: Checkout repository
@@ -45,6 +47,7 @@ jobs:
             type=raw,value=latest,enable={{is_default_branch}}
 
       - name: Build and push Docker image
+        id: push
         uses: docker/build-push-action@v5
         with:
           context: .
@@ -58,9 +61,14 @@ jobs:
     runs-on: ubuntu-latest
     needs: build
     if: github.event_name != 'pull_request'
+    timeout-minutes: 15
 
     steps:
-      - name: Pull and test image
+      - name: Pull and test the image this run pushed
+        env:
+          IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ needs.build.outputs.digest }}
         run: |
-          docker pull andrewmang/infinite-context:latest
-          docker run --rm andrewmang/infinite-context infinite-context bench --chunks 1000
+          docker pull "$IMAGE"
+          # The Rust binary must answer, not a Python script of the same name.
+          timeout 60 docker run --rm "$IMAGE" infinite-context --version
+          timeout 300 docker run --rm "$IMAGE" infinite-context bench --chunks 1000
