@@ -11,9 +11,7 @@ messages closest to it and puts them in the model's prompt, through
 **Status:** research prototype. Retrieval was recorded in three demo runs on generated
 conversations ([Results](#results)): the right conversation was found for 8 of 8 questions
 in one run, and 1 of 4 planted facts was found in each of the other two. Whether a model
-answers better with this memory than without it has not been measured. The high-level
-`InfiniteContext` class returns the wrong stored messages ([Known problem](#known-problem));
-the examples use `HatIndex` directly and are not affected.
+answers better with this memory than without it has not been measured.
 
 <p align="center">
   <picture>
@@ -36,18 +34,20 @@ text that can be searched, not the amount the model understands.
 
 ### In the browser
 
-The [Hugging Face Space](https://huggingface.co/spaces/Lumi-node/infinite-context) builds a
-generated conversation history and searches it. It runs a Python re-implementation of HAT
-([`huggingface-space/app.py`](huggingface-space/app.py)) and shows the messages it
-retrieves; no model writes an answer. It was running when checked on 2026-12-11.
+The [Hugging Face Space](https://huggingface.co/spaces/Lumi-node/infinite-context) indexes
+either short paragraphs about 22 technical topics or a generated conversation history, and
+searches it. It runs a Python re-implementation of HAT
+([`huggingface-space/app.py`](huggingface-space/app.py)), not this package, and shows the
+passages it retrieves; no model writes an answer.
 
 ### From source
 
 You need Rust, Python 3.9 or later, and [Ollama](https://ollama.com/download). The Python
 package is built from this repository with [maturin](https://www.maturin.rs/). It is not
 on PyPI: the PyPI package named `infinite-context` is a different project, so do not
-`pip install` it. These steps are untested as of 2026-12-11; the repository's Docker workflow
-builds the same package with maturin.
+`pip install` it. On 2026-12-14 `maturin develop --release` built and installed the package
+in a Python 3.12 virtual environment; the last two steps, which need Ollama, were not run
+then.
 
 ```bash
 git clone https://github.com/Lumi-node/infinite-context
@@ -123,8 +123,8 @@ context = "\n".join(text_of[r.id] for r in index.near(query, k=2))
 print(context)
 ```
 
-Output (run on CPU with sentence-transformers 5.2.0; the search was run from the `arms-hat`
-0.1.0 package, which has the same index code):
+Output (run on 2026-12-14 on CPU with sentence-transformers 6.3.0 and this package built by
+`maturin develop --release`):
 
 ```text
 The pods keep crashing with OOMKilled status after about 30 minutes
@@ -149,27 +149,37 @@ print(reply.json()["response"])
 `index.save("memory.hat")` writes the index to a file and `HatIndex.load("memory.hat")`
 reads it back; save the id-to-text map beside it.
 
-### Known problem
+### The InfiniteContext class
 
-`InfiniteContext.retrieve()` and `InfiniteContext.chat()` (in
-[`python/infinite_context/context.py`](python/infinite_context/context.py)) return the
-wrong messages. The Rust code behind them
-([`src/adapters/python.rs`](src/adapters/python.rs)) asks HAT for the best `k` chunks, then
-pairs the first result with the first message ever stored, the second with the second, and
-so on, instead of looking up the message each result's id belongs to:
+`InfiniteContext` (in [`python/infinite_context/context.py`](python/infinite_context/context.py))
+does the embedding, the id-to-text map and the Ollama request for you:
 
-```rust
-for (i, r) in results.into_iter().enumerate() {
-    if i < self.texts.len() {
-        retrieved.push((self.texts[i].clone(), r.score));
-    }
-}
+```python
+from infinite_context import InfiniteContext
+
+ctx = InfiniteContext(model="gemma3:1b")  # loads all-MiniLM-L6-v2
+ctx.add("We moved the nightly backup job to 02:00 so it no longer overlaps the batch run")
+ctx.add("The pods keep crashing with OOMKilled status after about 30 minutes", new_topic=True)
+for text, score in ctx.retrieve("What was causing the Kubernetes pods to crash?", k=1):
+    print(f"{score:.2f}  {text}")
 ```
 
-So the model is always given the first `k` messages stored, whatever the question. With `k`
-or fewer messages stored, every message comes back anyway, so a short test does not show it.
-This was found by reading the code. Until it is fixed, use `HatIndex` with your own map from
-id to text, as above.
+Output (run on 2026-12-14 on CPU with sentence-transformers 6.3.0):
+
+```text
+0.75  The pods keep crashing with OOMKilled status after about 30 minutes
+```
+
+`retrieve()` returns `(text, score)` pairs, best first. `ctx.chat(question)` puts the
+retrieved messages and the question in one prompt for the model through Ollama, then stores
+the question and the reply as two more messages; it needs Ollama running and has not been
+run since the fix below. Until 2026-12-14 `retrieve()`, and so `chat()`, returned the first
+`k` messages ever stored, whatever the question, because the Rust code paired the i-th search
+result with the i-th stored text. Each result is now mapped through its own id
+([`src/adapters/memory.rs`](src/adapters/memory.rs)), tested by
+[`tests/test_retrieve.py`](tests/test_retrieve.py). A memory file saved before that fix does
+not record which text belongs to which chunk: `retrieve()` raises an error for it, and the
+texts must be added again.
 
 ## How it works
 
@@ -216,6 +226,11 @@ Sources: [`realistic_demo_20260112_144744.json`](realistic_demo_20260112_144744.
 [`wow_demo_v2_20260112_144122.json`](wow_demo_v2_20260112_144122.json). Search time is HAT's
 search alone. The 100,000-message runs hold 1,000 sessions of 10 documents of 10 messages.
 
+All three runs predate the 2026-12-14 fix to `InfiniteContext.retrieve()` described above.
+They do not use that class: each script calls `HatIndex` directly and keeps its own map
+from chunk id to message, so the fix does not change what they measured. They have not been
+run again, because each one needs Ollama.
+
 The first run is the case HAT is built for: each written conversation fills a whole
 document, so the document's mean is about that conversation. In the other two, each planted
 fact is one message in a document of ten and a session of a hundred.
@@ -252,7 +267,9 @@ whose number of questions, scoring and script are not recorded; it is not cited 
 - Exhaustive (exact) search on the same data, so the share of true matches HAT missed is
   unknown.
 - More than one run per setup, and any model other than `gemma3:1b`.
-- The `InfiniteContext` class end to end (see [Known problem](#known-problem)).
+- The `InfiniteContext` class end to end: `retrieve()` is tested with hand-written vectors
+  and was run once with real embeddings (the example above), and `chat()` has not been run
+  against Ollama since the fix.
 
 ## Reference
 
@@ -280,9 +297,8 @@ whose number of questions, scoring and script are not recorded; it is not cited 
 client: `add(text, new_session=False, new_topic=False)`, `retrieve(query, k=5)`,
 `chat(message, k=5)` (which also stores the question and the reply), `generate(prompt)`,
 `save(path)` and `InfiniteContext.load(path, model=...)`, which keep the texts in
-`<path>.texts.json` beside the index. `retrieve` and `chat` have the
-[known problem](#known-problem) above, and the `beam_width` argument is accepted but not
-passed to the index.
+`<path>.texts.json` beside the index. The `beam_width` argument is accepted but not passed
+to the index.
 
 ### Command-line tool
 
@@ -296,7 +312,7 @@ cargo build --release --no-default-features
 
 | Command | What it does |
 |---|---|
-| `bench --chunks 100000` | Builds an index of random vectors (a session every 100, a document every 10) and times 100 runs of one fixed query at `k` = 10. It measures time only, not whether the results are right; its last line extrapolates to 11 million tokens and is not a measurement |
+| `bench --chunks 100000` | Builds an index of random vectors (a session every 100, a document every 10) and times 100 runs of one fixed query at `k` = 10. It measures time only, not whether the results are right; its last line multiplies the chunk count by 30 as a token estimate |
 | `test --model gemma3:1b` | Checks that Ollama answers |
 | `models` | Lists the models Ollama has |
 | `stats --memory <file>` | Counts in a saved index |
@@ -310,10 +326,14 @@ none reads `OLLAMA_HOST`. One recorded `bench` run in [`docs/DEMO_LOGS.md`](docs
 
 An image built from this repository by
 [`.github/workflows/docker.yml`](.github/workflows/docker.yml) is on Docker Hub as
-`andrewmang/infinite-context` (linux/amd64, last pushed 2026-08-22). It holds the
-command-line tool, the Python package with CPU-only PyTorch, and the examples, and expects
-Ollama on the host. The image is untested as of 2026-12-11, and the workflow's test job
-failed in its recent runs.
+`andrewmang/infinite-context` (linux/amd64; the workflow last pushed `:master` and `:latest`
+on 2026-12-11). It holds the command-line tool, the Python package with CPU-only PyTorch,
+and the examples, and expects Ollama on the host. In images built before 2026-12-14 the
+Python package's `infinite-context` script replaced the command-line tool and started
+itself over and over, so `infinite-context bench` never finished and the workflow's test
+job was killed. The [`Dockerfile`](Dockerfile) now copies the Rust tool after
+`pip install`, and the package no longer installs that script; no image has been built or
+tested since.
 
 ```bash
 docker run -it --rm --network host andrewmang/infinite-context
@@ -328,11 +348,13 @@ pass `--host http://ollama:11434` to the command-line tool.
 ```
 src/
   adapters/index/       the HAT index (the same code as the HAT repository)
+  adapters/memory.rs    the index plus the stored texts, and the id-to-text mapping
   adapters/ollama.rs    Ollama client
   adapters/python.rs    PyO3 bindings: the module infinite_context._core
   core/, ports/         points, ids, similarity, and the index traits
   main.rs               the infinite-context command
 python/infinite_context/  Python package and the InfiniteContext wrapper
+tests/                  Python tests (test_retrieve.py, test_cli_main.py, test_core.py)
 examples/               realistic_demo.py, wow_demo.py, wow_demo_v2.py and others
 huggingface-space/      the browser demo
 docs/DEMO_LOGS.md       recorded runs
@@ -343,8 +365,8 @@ docs/assets/figures/    the figures on this page and the script that draws them
 
 [`examples/benchmark_demo.py`](examples/benchmark_demo.py) and
 [`tests/test_core.py`](tests/test_core.py) import `infinite_context.core`, which does not
-exist, so they fail as written; [`examples/quickstart.py`](examples/quickstart.py) tells you
-to `pip install infinite-context`, which installs the unrelated PyPI package.
+exist, so they fail as written. The Rust tests run with `cargo test`; CI runs
+`tests/test_retrieve.py` and `tests/test_cli_main.py` against a built wheel.
 
 ## License
 
