@@ -27,7 +27,7 @@ try:
     from infinite_context import HatIndex, InfiniteContext
 except ImportError:
     print("Error: infinite-context not installed")
-    print("Run: pip install infinite-context")
+    print("Build it from this repository: maturin develop --release")
     exit(1)
 
 
@@ -127,7 +127,7 @@ def build_index(chunks):
     start = time.time()
 
     index = HatIndex.cosine(384)
-    texts = []
+    texts = {}  # id -> text: HAT stores vectors and ids only
 
     current_session = -1
     current_doc = -1
@@ -142,8 +142,7 @@ def build_index(chunks):
             index.new_document()
             current_doc = chunk['doc']
 
-        index.add(chunk['embedding'])
-        texts.append(chunk['text'])
+        texts[index.add(chunk['embedding'])] = chunk['text']
 
     elapsed = time.time() - start
     stats = index.stats()
@@ -186,12 +185,8 @@ def demo_query(index, texts, embedder, query, expected_topic=None):
     print("\nRetrieved context:")
     print("-" * 72)
     for i, result in enumerate(results[:5]):
-        # Parse the result ID to get the index
-        # Note: In production, you'd store text->ID mappings
         print(f"  [{i+1}] Score: {result.score:.4f}")
-        # Show first 100 chars of matching text (approximation)
-        if i < len(texts):
-            print(f"      {texts[min(i, len(texts)-1)][:80]}...")
+        print(f"      {texts[result.id][:80]}...")
     print("-" * 72)
 
     return results, retrieval_ms

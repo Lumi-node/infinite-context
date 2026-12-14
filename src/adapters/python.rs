@@ -22,6 +22,7 @@ use pyo3::exceptions::{PyValueError, PyIOError, PyConnectionError};
 
 use crate::core::{Id, Point};
 use crate::adapters::index::{HatIndex as RustHatIndex, HatConfig, ConsolidationConfig, Consolidate};
+use crate::adapters::memory::TextMemory;
 use crate::adapters::ollama::{OllamaClient, OllamaError};
 use crate::ports::Near;
 
@@ -244,9 +245,8 @@ impl PyHatIndex {
 ///     response = ctx.chat("What were the results?")
 #[pyclass(name = "InfiniteContext")]
 pub struct PyInfiniteContext {
-    index: RustHatIndex,
+    memory: TextMemory,  // the index and the text of each chunk
     ollama: OllamaClient,
-    texts: Vec<String>,  // Store texts for retrieval
     dimensionality: usize,
 }
 
@@ -264,9 +264,8 @@ impl PyInfiniteContext {
         let ollama = OllamaClient::new(host, model);
 
         Ok(Self {
-            index: RustHatIndex::cosine(dimensionality),
+            memory: TextMemory::new(RustHatIndex::cosine(dimensionality)),
             ollama,
-            texts: Vec::new(),
             dimensionality,
         })
     }
@@ -285,15 +284,9 @@ impl PyInfiniteContext {
         }
 
         let point = Point::new(embedding);
-        let id = Id::now();
 
-        self.index.add(id, &point)
-            .map_err(|e| PyValueError::new_err(format!("{}", e)))?;
-
-        let idx = self.texts.len();
-        self.texts.push(text.to_string());
-
-        Ok(idx)
+        self.memory.add(&point, text)
+            .map_err(|e| PyValueError::new_err(format!("{}", e)))
     }
 
     /// Retrieve relevant context
@@ -303,23 +296,13 @@ impl PyInfiniteContext {
     ///     k: Number of results to return
     ///
     /// Returns:
-    ///     List of (text, score) tuples
+    ///     List of (text, score) tuples, best first; each text is the one stored
+    ///     with the chunk that matched
     fn retrieve(&self, query_embedding: Vec<f32>, k: usize) -> PyResult<Vec<(String, f32)>> {
         let point = Point::new(query_embedding);
 
-        let results = self.index.near(&point, k)
-            .map_err(|e| PyValueError::new_err(format!("{}", e)))?;
-
-        // Map results back to texts
-        // Note: This is simplified - in production we'd store text with ID mapping
-        let mut retrieved = Vec::new();
-        for (i, r) in results.into_iter().enumerate() {
-            if i < self.texts.len() {
-                retrieved.push((self.texts[i].clone(), r.score));
-            }
-        }
-
-        Ok(retrieved)
+        self.memory.retrieve(&point, k)
+            .map_err(|e| PyValueError::new_err(format!("{}", e)))
     }
 
     /// Chat with context injection (requires external embedding)
@@ -364,12 +347,12 @@ impl PyInfiniteContext {
 
     /// Start a new conversation session
     fn new_session(&mut self) {
-        self.index.new_session();
+        self.memory.index_mut().new_session();
     }
 
     /// Start a new topic
     fn new_topic(&mut self) {
-        self.index.new_document();
+        self.memory.index_mut().new_document();
     }
 
     /// Check if Ollama is available
@@ -385,7 +368,7 @@ impl PyInfiniteContext {
 
     /// Get memory statistics
     fn stats(&self) -> PyHatStats {
-        let s = self.index.stats();
+        let s = self.memory.index().stats();
         PyHatStats {
             sessions: s.session_count,
             documents: s.document_count,
@@ -396,12 +379,12 @@ impl PyInfiniteContext {
     /// Save memory to file
     fn save(&self, path: &str) -> PyResult<()> {
         // Save index
-        self.index.save_to_file(std::path::Path::new(path))
+        self.memory.index().save_to_file(std::path::Path::new(path))
             .map_err(|e| PyIOError::new_err(format!("{}", e)))?;
 
         // Save texts alongside (as JSON)
         let texts_path = format!("{}.texts.json", path);
-        let texts_json = serde_json::to_string(&self.texts)
+        let texts_json = serde_json::to_string(self.memory.texts())
             .map_err(|e| PyIOError::new_err(format!("{}", e)))?;
         std::fs::write(&texts_path, texts_json)
             .map_err(|e| PyIOError::new_err(format!("{}", e)))?;
@@ -433,19 +416,18 @@ impl PyInfiniteContext {
         let dimensionality = 384;
 
         Ok(Self {
-            index,
+            memory: TextMemory::from_parts(index, texts),
             ollama: OllamaClient::new(host, model),
-            texts,
             dimensionality,
         })
     }
 
     fn __len__(&self) -> usize {
-        self.texts.len()
+        self.memory.len()
     }
 
     fn __repr__(&self) -> String {
-        let s = self.index.stats();
+        let s = self.memory.index().stats();
         format!("InfiniteContext(model='{}', chunks={})", self.ollama.model(), s.chunk_count)
     }
 }
