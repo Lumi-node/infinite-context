@@ -13,6 +13,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # The default features build the PyO3 bindings. PyO3 0.22 supports Python up to
+      # 3.13, and the runner's own python3 is newer, so name the version here.
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
 
