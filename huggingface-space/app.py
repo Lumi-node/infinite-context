@@ -1292,7 +1292,7 @@ def search_memory(query: str):
 # Gradio Interface
 # =============================================================================
 
-with gr.Blocks(title="Infinite Context Demo", theme=gr.themes.Soft()) as demo:
+with gr.Blocks(title="Infinite Context Demo") as demo:
     gr.Markdown("""
     # 🧠 Infinite Context - Demo
 
@@ -1400,5 +1400,6 @@ with gr.Blocks(title="Infinite Context Demo", theme=gr.themes.Soft()) as demo:
     """)
 
 
+# Gradio 6 takes the theme in launch(), not in the Blocks constructor.
 if __name__ == "__main__":
-    demo.launch()
+    demo.launch(theme=gr.themes.Soft())

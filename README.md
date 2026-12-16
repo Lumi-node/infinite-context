@@ -40,12 +40,6 @@ searches it. It runs a Python re-implementation of HAT
 ([`huggingface-space/app.py`](huggingface-space/app.py)), not this package, and shows the
 passages it retrieves; no model writes an answer.
 
-On 14 December 2026 the hosted Space still serves an older copy of that page. The older
-copy calls the topic paragraphs "real Wikipedia articles" and shows "100% retrieval accuracy";
-neither is supported (the paragraphs were written for the demo, and the page measures no
-accuracy). The corrected page is the file linked above. Hugging Face refused the update:
-it now asks for a paid plan to host a Gradio Space on free hardware.
-
 ### From source
 
 You need Rust, Python 3.9 or later, and [Ollama](https://ollama.com/download). The Python
